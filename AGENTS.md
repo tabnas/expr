@@ -55,6 +55,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## Client work
 
 Never mention or identify a private work-tracking repository, even indirectly,
@@ -183,7 +207,7 @@ There are three implementations that must behave identically — TypeScript
 |---|---|
 | [`ts/`](ts/) | **Canonical** TypeScript implementation — the `@tabnas/expr` package. Plugin in `src/expr.ts` (single file). Library only — `main: dist/expr.js`, **no CLI bin**. Imports the engine as `@tabnas/parser` and the base grammar as `@tabnas/jsonic`. |
 | [`go/`](go/) | Go port — `github.com/tabnas/expr/go`. Plugin in `go/expr.go`, the tree layer (key operators and `Fold`) in `go/fold.go`. Imports the engine as `github.com/tabnas/parser/go` (`tabnas`) and the base grammar as `github.com/tabnas/jsonic/go` (for jsonic's own `Make`). Tests: `expr_test.go` (shared `.tsv` fixtures + units), `parity_test.go` (prattify/ternary/config cases mirroring the TS suite), `perf_test.go`, `tree_spec_test.go` (the `test/tree/` fixtures) and `fold_test.go` (the tree layer in the language). |
-| [`rs/`](rs/) | Rust port — the `tabnas-expr` crate (library `tabnas_expr`). Plugin in `rs/src/lib.rs`, the tree layer in `rs/src/tree.rs`. Depends on sibling `tabnas/parser` and `tabnas/jsonic` checkouts (and `tabnas/support` for tests) through Cargo `path` dependencies. Tests: `rs/tests/parity_test.rs` (the shared `.tsv` fixtures), `expr_test.rs`, `debug_model_test.rs`, `perf_test.rs`, `version_test.rs`, `tree_spec_test.rs` (the `test/tree/` fixtures) and `tree_test.rs` (the tree layer in the language). `rs/AGENTS.md` has the crate-specific hazards. |
+| [`rs/`](rs/) | Rust port — the `tabnas-expr` crate (library `tabnas_expr`). Plugin in `rs/src/lib.rs`, the tree layer in `rs/src/tree.rs`. Depends on the published crates `tabnas-parser` and `tabnas-jsonic` (which brings `tabnas-json`), and for tests `tabnas-support` and `tabnas-debug`, from crates.io. Tests: `rs/tests/parity_test.rs` (the shared `.tsv` fixtures), `expr_test.rs`, `debug_model_test.rs`, `perf_test.rs`, `version_test.rs`, `tree_spec_test.rs` (the `test/tree/` fixtures) and `tree_test.rs` (the tree layer in the language). `rs/AGENTS.md` has the crate-specific hazards. |
 | [`test/spec/`](test/spec/) | Shared `.tsv` conformance fixtures (`input → expected` JSON), run by **all three** runtimes. The precedence/associativity regression oracle. |
 | [`test/tree/`](test/tree/) | The tree layer's fixtures (`fold`, key operators), run by all three suites. Each file folds with its own operator table and resolver, which the generic runners of `test/spec/` do not carry, so they stay here; the parity rule applies all the same. See "The tree layer" below. |
 | [`ts/test/`](ts/test/) | TS suite: `spec.test.ts` (runs the shared `.tsv`s), `expr.test.ts`, `ternary.test.ts`, `debug-model.test.ts`, `doc-examples.test.ts`, `perf.test.ts` (instance-reuse ratio), plus spec generators (`gen-*.mjs`/`gen-spec.js`) and `spec-util.ts`. |
@@ -195,11 +219,10 @@ There are three implementations that must behave identically — TypeScript
 
 ## The tabnas engine dependency
 
-TypeScript and Go depend on published `@tabnas` siblings pulled from
-their package registries, so neither needs a sibling checkout or local
-linking. Rust does, because `rs/Cargo.toml` takes the crates it needs by
-path: they are on crates.io, but the committed manifest stays path-only,
-and `crates-release.yml` rewrites the paths only in the copy it publishes.
+Every port depends on published releases pulled from its registry:
+TypeScript from npm, Go from the module proxy and Rust from crates.io,
+so none needs a sibling checkout or local linking, and `crates-release.yml`
+publishes the Rust manifest as committed.
 
 - TypeScript: `@tabnas/parser` and `@tabnas/jsonic` are declared as
   `peerDependencies` (`">=0"`) in `ts/package.json`, and `@tabnas/`
@@ -213,24 +236,21 @@ and `crates-release.yml` rewrites the paths only in the copy it publishes.
   the linked checkouts still resolve. A plain `npm i` resolves them all
   from the npm registry. `engines.node` is `">=24"`.
 - Go: `go/go.mod` requires `github.com/tabnas/jsonic/go` (currently
-  `v0.7.11`), `github.com/tabnas/parser/go` (`v0.12.20`) and
-  `github.com/tabnas/support/go` (`v0.3.9`), with `json/go` (`v0.5.20`)
+  `v0.7.12`), `github.com/tabnas/parser/go` (`v0.12.22`) and
+  `github.com/tabnas/support/go` (`v0.3.9`), with `json/go` (`v0.5.21`)
   as an indirect dep, all resolved from the Go module proxy. `go/expr.go`
   imports the engine as `tabnas` and names the engine's types and values
   there (`tabnas.Tabnas`, `tabnas.Rule`, `tabnas.Context`, …); it imports
   `jsonic` only for jsonic's own `jsonic.Make`.
-- Rust: `rs/Cargo.toml` takes `tabnas = { package = "tabnas-parser", path = "../../parser/rs" }`,
-  `tabnas-jsonic = { path = "../../jsonic/rs" }` (which itself takes
-  `tabnas-json = { path = "../../json/rs" }`) and, as a dev-dependency,
-  `tabnas-support = { path = "../../support/rs" }`. Those crates are on
-  crates.io, but a path dependency never falls back to the registry, so
-  **sibling checkouts are the only resolution**: clone
-  `tabnas/parser`, `tabnas/json`, `tabnas/jsonic` and `tabnas/support`
-  beside this repo. `rs/Cargo.lock` is committed, and `ci/rust/run.sh`
-  checks it against the manifest.
+- Rust: `rs/Cargo.toml` takes the engine (package `tabnas-parser`,
+  imported as `tabnas`) and `tabnas-jsonic` (which brings `tabnas-json`
+  with it) from crates.io, and, as dev-dependencies, `tabnas-support`
+  and `tabnas-debug`, each at its latest release. `rs/Cargo.lock` is
+  committed, and `ci/rust/run.sh` runs every cargo command `--locked`,
+  so the gate tests the resolution the lock records.
 
-To develop against unreleased sibling source instead of the published
-packages, run admin's `scripts/link.sh`: it symlinks
+For local work against unreleased sibling source instead of the
+published packages, run admin's `scripts/link.sh`: it symlinks
 `ts/node_modules/@tabnas/*` to the sibling checkouts and writes a
 `go.work` over the sibling `go/` modules one level above the repos,
 without editing a tracked file. Keep both out of version control.
@@ -772,10 +792,9 @@ resolvable — it is a `"*"` devDependency so plain `npm test` runs it;
 set `TABNAS_DEBUG_PATH` to point at a built sibling checkout otherwise.
 
 `rs/tests/debug_model_test.rs` is the Rust half, and it does NOT skip:
-`tabnas-debug` is a path dev-dependency on `../../debug/rs`, so a missing
-checkout fails the build rather than reporting green having run nothing.
-`.github/workflows/rust.yml` clones it with the others, and
-`ci/rust/run.sh` refuses to start without it.
+`tabnas-debug` is a dev-dependency from crates.io, so `cargo test`
+always builds and runs it, and it fails rather than reporting green
+having run nothing.
 
 `ts/test/doc-examples.test.ts` extracts and runs fenced assertion blocks
 from the README/docs — keep doc examples correct.
@@ -798,7 +817,8 @@ GOARCH=386 go vet ./...  # 32-bit cross-check; see the parity note on int64
 go test -v ./...         # unit tests + shared .tsv fixtures
 ```
 
-Rust (from `rs/`; needs the sibling checkouts named above):
+Rust (from `rs/`; cargo takes every crate from crates.io, at the
+versions `rs/Cargo.lock` records):
 
 ```bash
 cargo build --all-targets
@@ -811,11 +831,10 @@ run the TS, Go and Rust halves (`make test-rs` alone is the fast Rust
 loop, and `ci/rust/run.sh` the full Rust gate), `make publish-go V=x.y.z`
 injects `V` into the `const VERSION` in `go/expr.go` and tags `go/vX.Y.Z`,
 and `make version-rs V=x.y.z` rewrites the two Rust version sites
-(`rs/Cargo.toml`, `rs/src/lib.rs`) and the lockfile entry. The TS and Go
-runtimes resolve their `@tabnas` deps from the published registries (npm /
-Go module proxy), so a plain `npm i` (TS) and `go build` (Go) work
-without any sibling checkout; the Rust crate cannot, because its manifest
-names the crates it needs by path.
+(`rs/Cargo.toml`, `rs/src/lib.rs`) and the lockfile entry. Every
+runtime resolves its `@tabnas` deps from the published registries (npm,
+the Go module proxy, crates.io), so a plain `npm i` (TS), `go build` (Go)
+and `cargo build` (Rust) work without any sibling checkout.
 
 Every runtime bakes in the package version: `const VERSION` in
 `go/expr.go`, the exported `VERSION` in `ts/src/expr.ts`, and both
@@ -1077,8 +1096,8 @@ re-dispatch.
 ### Never commit the local wiring
 
 Testing against unreleased siblings means symlinked `node_modules`,
-`replace` directives and a workspace. None of it may reach a commit, and
-`git add -A` is how it does:
+`replace` directives, a workspace and a Cargo `path`. None of it may
+reach a commit, and `git add -A` is how it does:
 
 - `go mod edit -replace …=/abs/path` — CI reports it as `replacement
   directory /… does not exist`.
@@ -1175,9 +1194,10 @@ every operand and operator as untrusted text.
 
 `.github/workflows/ci.yml` is a thin caller: it delegates to the
 org-standard reusable workflow
-`tabnas/.github/.github/workflows/polyglot-ci.yml@main`, passing
-`deps: "parser support debug json jsonic"` (the tabnas closure the
-reusable workflow clones and builds before testing this repo). Its
+`tabnas/.github/.github/workflows/polyglot-ci.yml@main`, with no
+`deps`, so the reusable workflow clones and links no other repository:
+the TypeScript job installs from npm and the Go job resolves from the
+module proxy, at the versions this repository's manifests name. Its
 `ci / ts` jobs run the TypeScript suite and its `ci / go` jobs the Go
 suite. The matrix, the Node and Go versions, and the
 `git config --global core.autocrlf false` step (CRLF corrupts the `.tsv`
@@ -1187,12 +1207,13 @@ there, not in this repo.
 This repository's own two gates run beside it, each behind a path
 filter:
 
-- `.github/workflows/rust.yml` clones the sibling crates at `main`,
-  installs the MSRV toolchain with rustup and runs `ci/rust/run.sh`. It
-  runs only when `rs/`, `test/spec/`, `ts/src/expr.ts`,
-  `ts/package.json`, `ci/rust/` or the workflow itself changes, so a
-  change on a sibling's `main` that breaks the Rust port shows up on the
-  next push or pull request that touches one of those paths, not before.
+- `.github/workflows/rust.yml` checks out this repository alone,
+  installs the MSRV toolchain with rustup and runs `ci/rust/run.sh`,
+  with every crate from crates.io at the versions `rs/Cargo.lock`
+  records. It runs only when `rs/`, `test/spec/`, `ts/src/expr.ts`,
+  `ts/package.json`, `ci/rust/` or the workflow itself changes. A
+  sibling's release reaches the Rust port when this repository's
+  manifest and lock move to it.
 - `.github/workflows/docs.yml` is the Vale prose gate, `make prose` in
   CI; `docs/STYLE-GUIDE.md` says what it checks.
 
