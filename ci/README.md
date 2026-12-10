@@ -5,12 +5,12 @@ that a hosted run and a local one cannot say different things. The
 workflows themselves live in `.github/workflows/`.
 
 - **`rust/run.sh`** is the Rust gate: formatting, build, tests,
-  doctests, clippy, rustdoc with broken intra-doc links fatal, and the
-  lockfile check, under the MSRV toolchain from `rs/Cargo.toml` when it
-  is installed. `.github/workflows/rust.yml` clones the sibling crates
-  the `rs/` crate takes by path (`parser`, `json`, `jsonic`, `support`,
-  `debug`), installs that toolchain with rustup and runs the script. To
-  run it locally, clone the same five repositories beside this one.
+  doctests, clippy and rustdoc with broken intra-doc links fatal, each
+  cargo command `--locked`, under the MSRV toolchain from
+  `rs/Cargo.toml` when it is installed. `.github/workflows/rust.yml`
+  checks out this repository alone, installs that toolchain with rustup
+  and runs the script; cargo takes every crate from crates.io, at the
+  versions `rs/Cargo.lock` records, locally as in CI.
 
 This directory used to be the staging area for workflow files, which a
 maintainer then promoted into `.github/workflows/` (admin `DECISIONS.md`

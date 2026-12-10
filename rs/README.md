@@ -405,16 +405,10 @@ above that name `tabnas::Value`, `tabnas_jsonic::make` or
 A program that declares its operators through `ExprOptions` can leave
 `serde_json` out.
 
-In this repository, `Cargo.toml` takes the engine and `tabnas-jsonic` by
-path from sibling checkouts instead, and `tabnas-jsonic` takes
-`tabnas-json` the same way, so clone `https://github.com/tabnas/parser`,
-`https://github.com/tabnas/json` and `https://github.com/tabnas/jsonic`
-next to it. The test suite additionally needs
-`https://github.com/tabnas/support` beside the repository, for the shared
-fixture runner, and `https://github.com/tabnas/debug`, for the grammar
-composition test. The release workflow swaps the runtime paths for
-crates.io versions, and drops the test-only ones, when it publishes this
-crate.
+In this repository, `Cargo.toml` takes the engine and `tabnas-jsonic`
+from crates.io in the same way, and the test suite takes two more crates
+from crates.io as dev-dependencies: `tabnas-support`, for the shared
+fixture runner, and `tabnas-debug`, for the grammar composition test.
 
 ## Differences from the canonical TypeScript
 
@@ -508,16 +502,17 @@ points where the host language has no way to say what JavaScript says:
 
 ## Build and test
 
-The engine, the jsonic base, the JSON core it needs, and the fixture
-runner are path dependencies on sibling checkouts, so there is nothing
-to fetch for the build:
+The engine, the jsonic base, the JSON core it needs, the fixture runner,
+and the debug plugin come from crates.io, at the versions `Cargo.lock`
+records, so the suite runs with nothing checked out beside this
+repository:
 
 ```bash
 cargo test --all-targets && cargo test --doc
 ```
 
 Or, from the repository root, `make test-rs`. For what CI would say,
-including formatting, Clippy and the lockfile check, run
+including formatting, Clippy, and `--locked` on every cargo command, run
 `ci/rust/run.sh`.
 
 The suite runs every shared `../test/spec/*.tsv` fixture, each with the

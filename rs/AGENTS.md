@@ -26,16 +26,15 @@ is specific to this crate.
 
 Crate `tabnas-expr`, library `tabnas_expr`. The engine (`tabnas`), the
 jsonic base (`tabnas-jsonic`), the fixture runner (`tabnas-support`, dev
-only) and the introspection plugin (`tabnas-debug`, dev only) are **path
-dependencies on sibling checkouts** (`../../parser/rs`, `../../jsonic/rs`,
-`../../support/rs`, `../../debug/rs`). They are on crates.io, but the
-committed manifest names them by path alone, so there is no registry
-version to fall back on.
+only) and the introspection plugin (`tabnas-debug`, dev only) come **from
+crates.io**, at the versions `Cargo.lock` records; until 10 December 2026
+they were path dependencies on sibling checkouts, which the maintainer
+ruled wrong that day.
 
 The TypeScript `debug-model.test.ts` SKIPS when `@tabnas/debug` cannot be
-resolved. The Rust half does not: a missing checkout fails the build
-rather than reporting green having run nothing, which is how every other
-sibling is treated here.
+resolved. The Rust half does not: `tabnas-debug` is a dev-dependency, so
+`cargo test` always builds and runs it, and it fails rather than
+reporting green having run nothing.
 
 ```bash
 cargo build --all-targets
@@ -45,8 +44,9 @@ cargo fmt
 ```
 
 `make test-rs` from the repository root is the fast loop; `ci/rust/run.sh`
-is the full gate and adds `fmt --check`, the lockfile check, the MSRV pin
-and `cargo doc --no-deps` under `RUSTDOCFLAGS=-D warnings`. rustdoc is the
+is the full gate and adds `fmt --check`, `--locked` on every cargo
+command, the MSRV pin and `cargo doc --no-deps` under
+`RUSTDOCFLAGS=-D warnings`. rustdoc is the
 only one of the three compilers over this crate that resolves an intra-doc
 link, and a doctest fence is executed rather than linked, so a link naming
 a type the crate does not have passed every other check and rendered as
